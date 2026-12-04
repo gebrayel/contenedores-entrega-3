@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: fintech
+  labels:
+    app: backend
+    tier: backend
+    app.kubernetes.io/part-of: fintech
+data:
+  PORT: "5000"
+
+# Front
+--- 
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-nginx-config
+  namespace: fintech
+  labels:
+    app: frontend
+    tier: frontend
+    app.kubernetes.io/part-of: fintech
+data:
+  default.conf: |
+    server {
+        listen 80;
+        root /usr/share/nginx/html;
+        index index.html;
+
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+
+        location /api/ {
+            proxy_pass http://backend.fintech.svc.cluster.local:5000;
+        }
+
+        location = /healthz {
+            return 200 "ok";
+        }
+    }
