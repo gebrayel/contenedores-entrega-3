@@ -19,13 +19,13 @@ estos pasos, despliegas lo que ya hay en `k8s/`, añades tu parte y al final lo 
 | Clúster EKS | `fintech-cluster` |
 | Grupo de nodos | `fintech-nodes` (2 × `t3.medium`) |
 | Namespace | `fintech` |
-| Service del frontend | `frontend` (puerto `TODO`) |
-| Service del backend | `backend` (puerto `TODO`) |
+| Service del frontend | `frontend` (puerto `80`) |
+| Service del backend | `backend` (puerto `5000`) |
+| Imagen del frontend | `andresmunoz0711/fintech-frontend:1.0` |
+| Imagen del backend | `andresmunoz0711/fintech-backend:1.0` |
 | Service de MongoDB (headless) | `mongodb` (puerto `27017`) |
 | ConfigMap | `backend-config` |
 | Secret | `backend-secret` |
-| Imagen del frontend | `TODO_USUARIO_DOCKERHUB/TODO:1.0` |
-| Imagen del backend | `TODO_USUARIO_DOCKERHUB/TODO:1.0` |
 | Imagen de MongoDB | `mongo:7` |
 
 **Etiquetas** en todos los objetos y Pods:
@@ -259,6 +259,9 @@ README para que se instale cada día:
 
 ### La app (Act. 2)
 
-- Código, Dockerfiles y `docker-compose` en `app/`.
-- El frontend **no llama al backend con `localhost`**: TODO (explicar cómo lo resuelve).
+- Código, Dockerfiles y `compose.yaml` en `18-Job-Board/`.
+- El frontend **no llama al backend con `localhost`**: la imagen se construye con
+  `--build-arg API_URL=/api/jobs` (ruta relativa), así que el navegador pide `/api/...` al
+  mismo nginx que sirve la web. nginx (ConfigMap `frontend-nginx-config`) reenvía `/api/` al
+  Service `backend:5000` dentro del clúster.
 

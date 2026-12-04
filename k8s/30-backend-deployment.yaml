@@ -32,7 +32,7 @@ spec:
               echo "MongoDB disponible"
       containers:
         - name: backend
-          image: TODO_USUARIO_DOCKERHUB/fintech-backend:1.0
+          image: andresmunoz0711/fintech-backend:1.0
           ports:
             - name: http
               containerPort: 5000
