@@ -1,0 +1,5 @@
+FROM mongo:8.0-noble
+
+ENV MONGO_INITDB_DATABASE=mern_jobs
+
+EXPOSE 27017

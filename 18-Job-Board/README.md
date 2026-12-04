@@ -1,0 +1,111 @@
+# 18 - Job Board (Role-Based Access Control)
+
+Welcome to Level 6! You are now building advanced applications. In this project, you will implement Role-Based Access Control (RBAC). Guests can only view jobs, but Admins can create and delete jobs.
+
+## Learning Objectives
+- Middlewares in Express for authorization.
+- Sending HTTP Headers (`Authorization`) in `fetch`.
+- Conditional Rendering in React based on User Role.
+
+## Levantar el proyecto con Docker Compose
+
+### Requisitos
+
+- Docker instalado y en ejecución (Docker Desktop o Docker Engine con Compose).
+- Los puertos `4200` y `8080` disponibles, o cambiar sus valores en `.env`.
+
+No necesitas instalar Node.js ni MongoDB en tu equipo para usar este método.
+
+### 1. Configurar las variables
+
+Desde la raíz del proyecto, donde está `compose.yaml`, copia la plantilla si todavía no tienes un `.env`:
+
+```bash
+cp .env.example .env
+```
+
+El archivo contiene:
+
+```dotenv
+BACKEND_PORT=8080
+FRONTEND_PORT=4200
+PORT=5000
+MONGO_URI=mongodb://mongodb:27017/mern_jobs
+```
+
+`BACKEND_PORT` y `FRONTEND_PORT` son los puertos de acceso desde tu equipo. `PORT` es el puerto interno del backend. La URI utiliza `mongodb`, que es el nombre del servicio de base de datos dentro de la red de Compose.
+
+Compose lee `.env` automáticamente para sustituir las variables del YAML. `.env.example` es la plantilla y no se carga automáticamente.
+
+### 2. Validar y levantar los servicios
+
+```bash
+docker compose config
+docker compose up -d --build
+```
+
+El primer comando valida y muestra la configuración final; no crea contenedores. El segundo construye las imágenes y levanta MongoDB, el backend y el frontend en segundo plano.
+
+### 3. Comprobar el funcionamiento
+
+```bash
+docker compose ps
+docker compose logs backend
+```
+
+Los tres servicios deben aparecer en ejecución. En los logs del backend busca `Connected to MongoDB!`.
+
+Con los puertos de la plantilla puedes acceder a:
+
+- Aplicación: http://localhost:4200
+- API de ofertas: http://localhost:8080/api/jobs
+
+En la aplicación, cambia de `GUEST` a `ADMIN` para crear o eliminar ofertas. La autenticación es una demostración con un token fijo, tal como se explica más abajo.
+
+Los servicios comparten la red `job_board_network`, con driver `bridge`. MongoDB no publica un puerto hacia tu equipo; el backend se conecta a él por la red interna.
+
+`depends_on` establece el orden de inicio, pero no espera a que MongoDB esté listo. Si el backend muestra un error de conexión, revisa `docker compose logs mongodb` y, cuando la base de datos esté lista, ejecuta `docker compose restart backend`.
+
+### 4. Comprobar la persistencia
+
+MongoDB guarda los datos en el volumen `mongo_data`, conectado a `/data/db` dentro del contenedor.
+
+Crea una oferta en la aplicación y luego ejecuta:
+
+```bash
+docker compose down
+docker compose up -d
+```
+
+Recarga la página y comprueba que la oferta siga allí. `down` elimina los contenedores y la red, pero conserva el volumen.
+
+**No uses `docker compose down -v` si quieres conservar los datos:** esa opción también elimina el volumen y su contenido.
+
+### Comandos útiles
+
+```bash
+# Ver los logs de todos los servicios en tiempo real (Ctrl+C para salir)
+docker compose logs -f
+
+# Detener los contenedores sin eliminarlos
+docker compose stop
+
+# Eliminar los contenedores y la red conservando los datos
+docker compose down
+
+# Reconstruir y aplicar cambios en el código o la configuración
+docker compose up -d --build
+```
+
+Si cambias `BACKEND_PORT`, reconstruye también el frontend con el último comando: la URL de la API queda incorporada durante su construcción. Si cambias `FRONTEND_PORT`, utiliza ese nuevo puerto al abrir la aplicación.
+
+## Code Explanation
+
+- **Express Middleware (`backend/index.js`)**: We wrote a function `requireAdmin(req, res, next)`. Before Express processes the `POST` or `DELETE` route, it runs this function. If the `Authorization` header doesn't match our secret token, it stops immediately and sends a 403 Forbidden error. If it does match, it calls `next()` to continue to the actual route logic.
+- **HTTP Headers in Fetch**: In React, we added a `headers` object to our `fetch` request. We dynamically attach our secret token if `isAdmin` is true.
+- **Conditional Rendering**: In `App.jsx`, we use `{isAdmin && (...) }` to completely hide the "Post Job" form and the "Delete" buttons if the user is not an admin.
+
+## 📝 Assignments
+
+1. **Verify Backend Security:** What happens if you are a GUEST, but you somehow hack the React code to show the "Delete" button? (Hint: The frontend can be hacked, but the backend cannot!). Open the browser DevTools, find the delete button in the Elements panel, remove the `display: none` (or equivalent), and click it as a GUEST. See how the backend correctly rejects you with a 403!
+2. **True Authentication:** Currently, our "Admin Token" is hardcoded and public. In a real app, you would use JSON Web Tokens (JWT) generated by a login route. Integrate the code from `Project 05 (User Auth API)` into this backend, and require the user to actually log in to get their token!

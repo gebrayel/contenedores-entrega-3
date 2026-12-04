@@ -1,0 +1,40 @@
+services:
+
+  mongodb:
+    build: ./database
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - job_board_network
+
+  backend:
+    build: ./backend
+    ports:
+      - "${BACKEND_PORT}:${PORT}"
+    environment:
+      PORT: "${PORT}"
+      MONGO_URI: "${MONGO_URI}"
+    depends_on:
+      - mongodb
+    networks:
+      - job_board_network
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        API_URL: "http://localhost:${BACKEND_PORT}/api/jobs"
+    ports:
+      - "${FRONTEND_PORT}:80"
+    depends_on:
+      - backend
+    networks:
+      - job_board_network
+
+volumes:
+  mongo_data:
+
+networks:
+  job_board_network:
+    driver: bridge
+  
