@@ -19,13 +19,14 @@ estos pasos, despliegas lo que ya hay en `k8s/`, añades tu parte y al final lo 
 | Clúster EKS | `fintech-cluster` |
 | Grupo de nodos | `fintech-nodes` (2 × `t3.medium`) |
 | Namespace | `fintech` |
-| Service del frontend | `frontend` (puerto `TODO`) |
-| Service del backend | `backend` (puerto `TODO`) |
+| Service del frontend | `frontend` (puerto `80`) |
+| Service del backend | `backend` (puerto `5000`) |
+| Imagen del frontend | `andresmunoz0711/fintech-frontend:1.0` |
+| Imagen del backend | `andresmunoz0711/fintech-backend:1.0` |
 | Service de MongoDB (headless) | `mongodb` (puerto `27017`) |
+| StorageClass | `ebs-gp3` (discos EBS gp3; PVC de MongoDB: `data-mongodb-0`, 5Gi) |
 | ConfigMap | `backend-config` |
 | Secret | `backend-secret` |
-| Imagen del frontend | `TODO_USUARIO_DOCKERHUB/TODO:1.0` |
-| Imagen del backend | `TODO_USUARIO_DOCKERHUB/TODO:1.0` |
 | Imagen de MongoDB | `mongo:7` |
 
 **Etiquetas** en todos los objetos y Pods:
@@ -188,7 +189,24 @@ Deben aparecer **2 nodos en `Ready`**. (El control plane no aparece: en EKS lo a
 Si `kubectl` intenta conectarse a `localhost:8080`, el `update-kubeconfig` no se ejecutó bien:
 revisa que los `export` del paso 3 estén cargados y repítelo.
 
-### 4.6 Namespace del proyecto
+### 4.6 Add-on EBS (disco de MongoDB)
+
+Primero subir el `hop limit` de los nodos a 2, si no el driver no arranca en el Learner Lab:
+
+```bash
+for id in $(aws ec2 describe-instances --filters Name=tag:eks:nodegroup-name,Values=fintech-nodes Name=instance-state-name,Values=running --query 'Reservations[].Instances[].InstanceId' --output text); do
+  aws ec2 modify-instance-metadata-options --instance-id $id --http-put-response-hop-limit 2 --http-tokens required
+done
+```
+
+Después instalar el add-on:
+
+```bash
+aws eks create-addon --cluster-name fintech-cluster --addon-name aws-ebs-csi-driver --resolve-conflicts OVERWRITE
+aws eks wait addon-active --cluster-name fintech-cluster --addon-name aws-ebs-csi-driver
+```
+
+### 4.7 Namespace del proyecto
 
 ```bash
 kubectl apply -f k8s/00-namespace.yaml
@@ -216,11 +234,14 @@ esté cerrado**. Borrar en este orden:
 # 1. La app: al borrar el namespace, Kubernetes elimina los balanceadores y discos que creó
 kubectl delete namespace fintech
 
-# 2. Los nodos
+# 2. Esperar a que se borre el disco de MongoDB (debe salir vacío)
+kubectl get pv
+
+# 3. Los nodos
 aws eks delete-nodegroup --cluster-name fintech-cluster --nodegroup-name fintech-nodes
 aws eks wait nodegroup-deleted --cluster-name fintech-cluster --nodegroup-name fintech-nodes
 
-# 3. El clúster
+# 4. El clúster
 aws eks delete-cluster --name fintech-cluster
 aws eks wait cluster-deleted --name fintech-cluster
 ```
@@ -253,12 +274,14 @@ README para que se instale cada día:
     --configuration-values '{"enableNetworkPolicy":"true"}' --resolve-conflicts OVERWRITE
   ```
 
-- **Volúmenes persistentes (Luis):** add-on `aws-ebs-csi-driver`, necesario para que los PVC de
-  MongoDB creen discos EBS.
+- **Volúmenes persistentes:** add-on `aws-ebs-csi-driver`, ya incluido en el paso 4.6.
 - **Métricas y HPA (Tobías):** add-on `metrics-server`, necesario para `kubectl top` y el HPA.
 
 ### La app (Act. 2)
 
-- Código, Dockerfiles y `docker-compose` en `app/`.
-- El frontend **no llama al backend con `localhost`**: TODO (explicar cómo lo resuelve).
+- Código, Dockerfiles y `compose.yaml` en `18-Job-Board/`.
+- El frontend **no llama al backend con `localhost`**: la imagen se construye con
+  `--build-arg API_URL=/api/jobs` (ruta relativa), así que el navegador pide `/api/...` al
+  mismo nginx que sirve la web. nginx (ConfigMap `frontend-nginx-config`) reenvía `/api/` al
+  Service `backend:5000` dentro del clúster.
 
