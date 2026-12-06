@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: fintech
+  labels:
+    app: backend
+    tier: backend
+    app.kubernetes.io/part-of: fintech
+spec:
+  selector:
+    app: backend
+  ports:
+    - name: http
+      port: 5000
+      targetPort: http
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: fintech
+  labels:
+    app: frontend
+    tier: frontend
+    app.kubernetes.io/part-of: fintech
+spec:
+  selector:
+    app: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+  type: LoadBalancer
