@@ -19,6 +19,8 @@ spec:
         tier: frontend
         app.kubernetes.io/part-of: fintech
     spec:
+      serviceAccountName: frontend
+      serviceAccountName: frontend
       containers:
         - name: frontend
           image: andresmunoz0711/fintech-frontend:1.0

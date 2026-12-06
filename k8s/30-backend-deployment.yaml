@@ -19,6 +19,8 @@ spec:
         tier: backend
         app.kubernetes.io/part-of: fintech
     spec:
+      serviceAccountName: backend
+      serviceAccountName: backend
       initContainers:
         - name: wait-for-mongodb
           image: busybox:1.36
