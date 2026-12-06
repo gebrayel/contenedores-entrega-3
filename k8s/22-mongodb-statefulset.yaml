@@ -20,6 +20,8 @@ spec:
         tier: database
         app.kubernetes.io/part-of: fintech
     spec:
+      serviceAccountName: mongodb
+      serviceAccountName: mongodb
       containers:
         - name: mongodb
           image: mongo:7

@@ -213,6 +213,18 @@ kubectl apply -f k8s/00-namespace.yaml
 kubectl get namespace fintech --show-labels
 ```
 
+### 4.8 metrics-server (para el HPA)
+
+El HPA y `kubectl top` leen el consumo de CPU de este add-on.
+
+```bash
+aws eks create-addon --cluster-name fintech-cluster --addon-name metrics-server
+aws eks wait addon-active --cluster-name fintech-cluster --addon-name metrics-server
+kubectl top nodes
+```
+
+`kubectl top nodes` puede tardar un minuto en devolver datos la primera vez.
+
 ---
 
 ## 5. Desplegar lo que ya hay
@@ -221,7 +233,69 @@ kubectl get namespace fintech --show-labels
 git pull
 kubectl apply -f k8s/
 kubectl get all -n fintech
+kubectl get hpa -n fintech
 ```
+
+Los dos HPA deben mostrar un porcentaje de CPU (no `<unknown>`) cuando metrics-server ya
+está activo.
+
+### 5.1 Monitorización: Prometheus y Grafana
+
+Se instala el chart `kube-prometheus-stack` con Helm, recortado para que entre en dos
+`t3.medium` (sin Alertmanager, sin disco, retención de 6 h). Los valores están en
+`monitoring/kube-prometheus-stack-values.yaml`.
+
+**Helm** (si no lo tienes; en CloudShell se instala en tu carpeta personal, que se conserva):
+
+```bash
+mkdir -p ~/bin
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 \
+  | HELM_INSTALL_DIR=$HOME/bin USE_SUDO=false bash
+export PATH=$HOME/bin:$PATH
+helm version
+```
+
+**Contraseña de Grafana:** se genera al instalar y se guarda **fuera del repo**. No se sube
+ni se escribe en ningún archivo de `k8s/` o `monitoring/`.
+
+```bash
+[ -f ~/grafana-pass.txt ] || openssl rand -base64 18 > ~/grafana-pass.txt
+chmod 600 ~/grafana-pass.txt
+```
+
+**Instalación** (≈ 3-5 min):
+
+```bash
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update
+
+helm install monitoring prometheus-community/kube-prometheus-stack \
+  --version 94.5.0 \
+  -n monitoring --create-namespace \
+  -f monitoring/kube-prometheus-stack-values.yaml \
+  --set grafana.adminPassword="$(cat ~/grafana-pass.txt)" \
+  --wait --timeout 10m
+
+helm list -n monitoring
+kubectl get pods -n monitoring
+```
+
+Todos los Pods deben quedar en `Running`. Para cambiar valores después, el mismo comando
+con `helm upgrade` en lugar de `helm install`.
+
+**Acceso a Grafana:** el Service es `ClusterIP` (no se publica a Internet). Se entra con un
+túnel desde **tu computador**, no desde CloudShell (CloudShell no puede abrir un puerto
+hacia tu navegador). Con las credenciales del paso 3 y el `update-kubeconfig` del paso 4.5
+hechos en tu computador:
+
+```bash
+kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80
+```
+
+Abrir <http://localhost:3000>, usuario `admin` y la contraseña de `~/grafana-pass.txt`.
+Dashboards útiles: **Kubernetes / Compute Resources / Namespace (Pods)** con el namespace
+`fintech`, y en **Explore** la consulta
+`kube_horizontalpodautoscaler_status_current_replicas{namespace="fintech"}`.
 
 ---
 
@@ -231,6 +305,10 @@ El control plane, los nodos, los balanceadores y los discos **cobran crédito au
 esté cerrado**. Borrar en este orden:
 
 ```bash
+# 0. La monitorización (si la instalaste)
+helm uninstall monitoring -n monitoring
+kubectl delete namespace monitoring
+
 # 1. La app: al borrar el namespace, Kubernetes elimina los balanceadores y discos que creó
 kubectl delete namespace fintech
 
@@ -275,7 +353,7 @@ README para que se instale cada día:
   ```
 
 - **Volúmenes persistentes:** add-on `aws-ebs-csi-driver`, ya incluido en el paso 4.6.
-- **Métricas y HPA (Tobías):** add-on `metrics-server`, necesario para `kubectl top` y el HPA.
+- **Métricas y HPA (Tobías):** add-on `metrics-server`, ya incluido en el paso 4.8.
 
 ### La app (Act. 2)
 

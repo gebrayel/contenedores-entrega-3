@@ -8,7 +8,6 @@ metadata:
     tier: frontend
     app.kubernetes.io/part-of: fintech
 spec:
-  replicas: 2
   selector:
     matchLabels:
       app: frontend
@@ -19,6 +18,8 @@ spec:
         tier: frontend
         app.kubernetes.io/part-of: fintech
     spec:
+      serviceAccountName: frontend
+      serviceAccountName: frontend
       containers:
         - name: frontend
           image: andresmunoz0711/fintech-frontend:1.0
