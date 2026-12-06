@@ -1,0 +1,90 @@
+# RBAC del namespace fintech. Principio de mínimo privilegio.
+# --- Solo lectura para desarrolladores/soporte: sin Secrets ni exec ---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: fintech-viewer
+  namespace: fintech
+  labels:
+    app.kubernetes.io/part-of: fintech
+    app.kubernetes.io/component: rbac
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, services, endpoints, configmaps, persistentvolumeclaims, events, serviceaccounts]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets]
+    verbs: [get, list, watch]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch]
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: fintech-viewers
+  namespace: fintech
+  labels:
+    app.kubernetes.io/part-of: fintech
+    app.kubernetes.io/component: rbac
+subjects:
+  - kind: Group
+    name: fintech-viewers
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: fintech-viewer
+  apiGroup: rbac.authorization.k8s.io
+---
+# --- Identidad del pipeline CI/CD: actualiza versiones, no borra ni lee Secrets ---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fintech-deployer
+  namespace: fintech
+  labels:
+    app.kubernetes.io/part-of: fintech
+    app.kubernetes.io/component: rbac
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: fintech-deployer
+  namespace: fintech
+  labels:
+    app.kubernetes.io/part-of: fintech
+    app.kubernetes.io/component: rbac
+rules:
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets]
+    verbs: [get, list, watch, update, patch]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods, pods/log, events]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: fintech-deployer
+  namespace: fintech
+  labels:
+    app.kubernetes.io/part-of: fintech
+    app.kubernetes.io/component: rbac
+subjects:
+  - kind: ServiceAccount
+    name: fintech-deployer
+    namespace: fintech
+roleRef:
+  kind: Role
+  name: fintech-deployer
+  apiGroup: rbac.authorization.k8s.io
