@@ -1,0 +1,47 @@
+# Prometheus + Grafana para fintech-cluster (Learner Lab, 2 x t3.medium).
+# Recortado para que entre en el clúster: sin Alertmanager y sin disco
+# persistente (las métricas se pierden si se reinicia el Pod de Prometheus).
+# La contraseña de Grafana NO va acá (repo público): se pasa en el install.
+
+alertmanager:
+  enabled: false
+
+grafana:
+  defaultDashboardsTimezone: browser
+  persistence:
+    enabled: false
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+prometheus:
+  prometheusSpec:
+    retention: 6h
+    resources:
+      requests: { cpu: 200m, memory: 512Mi }
+      limits: { memory: 1Gi }
+    # Leer ServiceMonitors/PodMonitors de cualquier release, no solo de este
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+
+prometheusOperator:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 128Mi }
+
+kube-state-metrics:
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 128Mi }
+
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 64Mi }
+
+# En EKS el plano de control lo gestiona AWS y kube-proxy publica sus
+# métricas solo en 127.0.0.1: si no se desactivan, quedan targets caídos.
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeEtcd: { enabled: false }
+kubeProxy: { enabled: false }
